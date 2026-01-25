@@ -1,0 +1,36 @@
+# Python
+*.py[cod]
+**/__pycache__/
+
+# Django
+*.pot
+local_settings.py
+db.sqlite3
+media_files/
+user_files/
+
+# Environment
+.env
+venv/
+.venv/
+
+# IDE / Editor
+.classpath
+.project
+.settings/
+.vscode/
+
+# OS
+.DS_Store
+
+# HTTP Client
+*.http
+
+# Frontend (Vue)
+node_modules/
+dist/
+
+# Test / Coverage
+.pytest_cache/
+.coverage
+htmlcov/
