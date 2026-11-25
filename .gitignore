@@ -8,6 +8,8 @@ local_settings.py
 db.sqlite3
 media_files/
 user_files/
+*.sqlite3
+staticfiles/
 
 # Environment
 .env
