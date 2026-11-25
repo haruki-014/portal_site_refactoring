@@ -1,8 +1,17 @@
-asgiref==3.10.0
-Django==5.2.7
-django-cors-headers==4.9.0
-djangorestframework==3.16.1
-djangorestframework_simplejwt==5.5.1
-PyJWT==2.10.1
-sqlparse==0.5.3
-django-filter
+# asgiref==3.10.0
+# Django==5.2.7
+# django-cors-headers==4.9.0
+# djangorestframework==3.16.1
+# djangorestframework_simplejwt==5.5.1
+# PyJWT==2.10.1
+# sqlparse==0.5.3
+# django-filter
+
+Django>=6.0.10,<6.1
+djangorestframework>=3.18.3,<3.19
+djangorestframework-simplejwt>=5.5.1,<6
+django-filter>=26.2,<27
+django-cors-headers>=4.9.0,<5
+django-environ>=0.14.0,<0.15
+Pillow>=13.0.0,<14
+python-magic>=0.4.27,<0.5
