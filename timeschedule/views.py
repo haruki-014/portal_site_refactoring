@@ -7,12 +7,12 @@ import os
 from .models import TimeSchedule
 from .serializers import TimeScheduleSerializer
 from permissions import IsAdminOrAuthenticatedReadOnly
+from user_management.tenancy import SchoolScopedQuerysetMixin
 
 
-class TimeScheduleViewSet(viewsets.ModelViewSet):
+class TimeScheduleViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
     queryset = (
         TimeSchedule.objects
-        .all()
         .select_related("school")
         .order_by("-created_at")
     )
@@ -24,27 +24,19 @@ class TimeScheduleViewSet(viewsets.ModelViewSet):
     search_fields = ["title"]
 
     def get_queryset(self):
-        user = self.request.user
+        qs = super().get_queryset()
+        grade = self.request.query_params.get("grade")
 
-        # 1. 認証とSchoolの存在チェック（ガード句で先に返す）
-        if not user.is_authenticated or not getattr(user, "school", None):
-            return TimeSchedule.objects.none()
-
-        qs = TimeSchedule.objects.filter(school=user.school)
-
-        grade = self.request.query_params.get('grade')
-        if grade and grade.lower() != 'all':
-            if grade.isdigit():
-                qs = qs.filter(grade=int(grade))
-            else:
-                return TimeSchedule.objects.none()
-
-        return qs.order_by("-created_at")
+        if grade and grade.lower() != "all":
+            if not grade.isdigit():
+                return qs.none()
+            qs = qs.filter(grade=int(grade))
+        return qs
 
     def perform_create(self, serializer):
         serializer.save(
             user=self.request.user,
-            school=getattr(self.request.user, "school", None),
+            school=self.request.user.school
         )
 
     def retrieve(self, request, *args, **kwargs):

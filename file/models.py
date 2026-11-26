@@ -8,8 +8,8 @@ from user_management.models import School
 # 公開範囲（Enum）
 # =============================
 class PublicationScope(models.TextChoices):
-    PRIVATE = "private", "非公開（自校のみ）"
-    ADMIN_ONLY = "admin", "管理者のみ横断閲覧"
+    PRIVATE = "private", "自校の全員"
+    ADMIN_ONLY = "admin", "自校の管理者のみ"
 
 
 # =============================

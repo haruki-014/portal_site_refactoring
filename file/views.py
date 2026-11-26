@@ -7,11 +7,12 @@ import os
 
 from .models import File, PublicationScope
 from .serializers import FileSerializer
-from user_management.models import Role
 from permissions import IsAdminOrAuthenticatedReadOnly
+from user_management.tenancy import SchoolScopedQuerysetMixin
 
 
-class FileViewSet(viewsets.ModelViewSet):
+
+class FileViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
     """
     UC-06 ファイル管理用 ViewSet
     - UC-06-01 ファイル閲覧
@@ -21,6 +22,7 @@ class FileViewSet(viewsets.ModelViewSet):
     - UC-06-05 ファイル検索
 
     """
+    queryset = File.objects.select_related("school")
     serializer_class = FileSerializer
 
     # 権限設定（他アプリと統一）
@@ -35,19 +37,10 @@ class FileViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        qs = File.objects.select_related("school")
-
-        # 管理者（superuser の代わりに role=admin）
-        if user.role == Role.ADMIN:
+        qs = super().get_queryset()
+        if user.is_portal_admin:
             return qs
-        
-        if not getattr(user, "school", None):
-            return qs.none()
-
-        return qs.filter(
-            school=user.school,
-            publication_scope=PublicationScope.PRIVATE
-        )
+        return qs.filter(publication_scope=PublicationScope.PRIVATE)
 
     def retrieve(self, request, *args, **kwargs):
         """
@@ -57,7 +50,6 @@ class FileViewSet(viewsets.ModelViewSet):
         instance = self.get_object()
 
         if request.query_params.get("download") == "true":
-            self.check_object_permissions(request, instance)
             return FileResponse(
                 instance.attached_file.open(),
                 as_attachment=True,

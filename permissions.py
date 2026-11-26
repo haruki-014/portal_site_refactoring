@@ -1,12 +1,17 @@
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
 
+def _belongs_to_school(user) -> bool:
+    # ログイン済み かつ スクールに所属している
+    return bool(user and user.is_authenticated and user.school_id)
+
+
 class IsPortalAdmin(BasePermission):
     # ログイン済み かつ ポータル管理者（role=admin）のみ許可
     
     def has_permission(self, request, view):
         user = request.user
-        return bool(user and user.is_authenticated and user.is_portal_admin)
+        return _belongs_to_school(user) and user.is_portal_admin
 
 class IsAdminOrAuthenticatedReadOnly(BasePermission):
     # ポータル管理者は全操作、それ以外のログインユーザーは読み取りのみ
@@ -14,8 +19,8 @@ class IsAdminOrAuthenticatedReadOnly(BasePermission):
     def has_permission(self, request, view):
         user = request.user
 
-        # 未ログインは拒否
-        if not user or not user.is_authenticated:
+        # 未ログイン・スクール未所属は拒否
+        if not _belongs_to_school(user):
             return False
 
 
@@ -29,11 +34,4 @@ class IsAdminOrAuthenticatedReadOnly(BasePermission):
     def has_object_permission(self, request, view, obj):
         user = request.user
 
-        if user.is_portal_admin:
-            return True
-
-        # school を持つモデルだけ許可
-        if hasattr(obj, "school"):
-            return obj.school == user.school
-
-        return False
+        return getattr(obj, "school_id", None) == user.school_id
