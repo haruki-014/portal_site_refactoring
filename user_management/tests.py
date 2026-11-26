@@ -3,6 +3,20 @@ from rest_framework.test import APITestCase
 
 from user_management.models import Role, School, User
 
+# ---- テナント分離（ステップ3）の受け入れテスト。共通部品は config/testing.py ----
+from config.testing import PortalAPITestCase, unique
+
+
+class UserNoSchoolAdminTests(PortalAPITestCase):
+    """スクールに所属しない admin → 403（N4。受け入れ条件の表に従う）"""
+
+    def test_cannot_create_user(self):
+        r = self.as_admin_noschool.post(
+            "/api/users/", {"email": f"{unique('noschool')}@example.com"}, format="json"
+        )
+        self.assertEqual(r.status_code, 403, f"POST /api/users/ が {r.status_code}: {r.content[:300]!r}")
+
+
 
 class PortalPermissionTestBase(APITestCase):
     """権限テスト共通のデータ。setUpTestData はクラスごとに1回だけ実行される"""

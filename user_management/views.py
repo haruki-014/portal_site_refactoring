@@ -25,6 +25,7 @@ from .serializers import (
     PasswordResetRequestSerializer,
     PasswordResetConfirmSerializer,
 )
+from .tenancy import SchoolScopedQuerysetMixin
 from .tokens import reset_password_token
 
 
@@ -67,31 +68,22 @@ User = get_user_model()
 FRONTEND_DOMAIN = "https://example.com"  # 仮置き
 
 
-class UserViewSet(viewsets.ModelViewSet):
+class UserViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
     """
     UC08 ユーザー管理
-管理者のみ create / update / delete / set_active_status / bulk 系を実行できる
-一般ユーザーは閲覧のみ
-school ベースでの絞り込み対応
+    管理者のみ create / update / delete / set_active_status / bulk 系を実行できる
+    viewer とスクール未所属者は閲覧も不可
+    school ベースでの絞り込み対応
     """
+    
+    queryset = (
+        User.objects
+        .filter(is_superuser=False)
+        .select_related("school")
+        .order_by("-created_at")
+    )
     serializer_class = UserSerializer
     permission_classes = [IsPortalAdmin]
-
-    # ------------------------------------
-    # school 単位の絞り込み処理
-    # ------------------------------------
-    def get_queryset(self):
-        user = self.request.user
-
-        if not user.school_id:
-            return User.objects.none()
-        
-        return (
-            User.objects
-            .filter(school_id=user.school_id, is_superuser=False)
-            .select_related("school")
-            .order_by("-created_at")
-        )
 
     # ------------------------------------
     # ユーザー作成処理 ＋ 監査ログ

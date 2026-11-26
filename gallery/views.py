@@ -9,27 +9,24 @@ from django.db import transaction
 from .models import Gallery, GalleryImage
 from .serializers import GallerySerializer
 from permissions import IsAdminOrAuthenticatedReadOnly
+from user_management.tenancy import SchoolScopedQuerysetMixin
 
 
-class GalleryViewSet(viewsets.ModelViewSet):
+class GalleryViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
+    queryset = (
+        Gallery.objects
+        .select_related("author", "school")
+        .prefetch_related("images")
+        .order_by("-created_at")
+    )
     serializer_class = GallerySerializer
     permission_classes = [IsAdminOrAuthenticatedReadOnly]
     parser_classes = [MultiPartParser, FormParser]
 
     filter_backends = [DjangoFilterBackend, SearchFilter]
     search_fields = ["title", "content"]
-
-    def get_queryset(self):
-        user = self.request.user
-        if not user.is_authenticated or not getattr(user, "school", None):
-            return Gallery.objects.none()
-
-        return (
-            Gallery.objects.filter(school=user.school)
-            .select_related("author", "school")
-            .prefetch_related("images")
-            .order_by("-created_at")
-        )
+    
+    # get_querysetはMixinに
 
     def perform_create(self, serializer):
         user = self.request.user
@@ -38,7 +35,7 @@ class GalleryViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             gallery = serializer.save(
                 author=user,
-                school=getattr(user, "school", None),
+                school=user.school,
             )
 
             GalleryImage.objects.bulk_create(
@@ -77,19 +74,12 @@ class GalleryViewSet(viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["delete"],
-        url_path="images/(?P<image_pk>[^/.]+)",
+        url_path="images/(?P<image_pk>[0-9]+)",
     )
     def delete_image(self, request, pk=None, image_pk=None):
-        try:
-            image = GalleryImage.objects.get(
-                pk=image_pk,
-                gallery_id=pk,
-            )
-        except GalleryImage.DoesNotExist:
-            return Response(
-                {"detail": "Image not found"},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        image.delete()
+        gallery = self.get_object()
+        deleted, _ = gallery.images.filter(pk=image_pk).delete()
+        
+        if not deleted:
+            return Response({"detail": "Image not found"}, status=status.HTTP_404_NOT_FOUND)
         return Response(status=status.HTTP_204_NO_CONTENT)
