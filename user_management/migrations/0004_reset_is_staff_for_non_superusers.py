@@ -17,4 +17,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.RunPython(reset_is_staff, migrations.RunPython.noop),
     ]
