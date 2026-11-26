@@ -3,6 +3,8 @@ from django.db import models
 import uuid
 
 
+PORTAL_ADMIN_PERMISSIONS = ("user_manage", "timeschedule_manage", "news_manage")
+
 class UserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
         if not email:
@@ -94,6 +96,14 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     class Meta:
         ordering = ["-created_at"]
-
+    
     def __str__(self):
         return self.email
+        
+    @property
+    def is_portal_admin(self) -> bool:
+        return self.role == Role.ADMIN
+    
+    @property
+    def portal_permissions(self) -> list[str]:
+        return list(PORTAL_ADMIN_PERMISSIONS) if self.is_portal_admin else []

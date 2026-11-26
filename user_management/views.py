@@ -12,10 +12,9 @@ from rest_framework import status, viewsets
 from rest_framework_simplejwt.tokens import RefreshToken, TokenError
 from rest_framework.decorators import action
 from django.contrib.auth import get_user_model
-
+from permissions import IsPortalAdmin
 
 from rest_framework.permissions import IsAuthenticated
-from .permissions import IsUserAdmin
 
 from rest_framework.permissions import AllowAny
 from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
@@ -76,7 +75,7 @@ class UserViewSet(viewsets.ModelViewSet):
 school ベースでの絞り込み対応
     """
     serializer_class = UserSerializer
-    permission_classes = [IsUserAdmin]
+    permission_classes = [IsPortalAdmin]
 
     # ------------------------------------
     # school 単位の絞り込み処理
@@ -84,21 +83,15 @@ school ベースでの絞り込み対応
     def get_queryset(self):
         user = self.request.user
 
-        qs = (
+        if not user.school_id:
+            return User.objects.none()
+        
+        return (
             User.objects
+            .filter(school_id=user.school_id, is_superuser=False)
             .select_related("school")
-            .prefetch_related("groups", "user_permissions")
             .order_by("-created_at")
         )
-
-        if user.is_superuser:
-            return qs
-
-        # 所属 school がある場合 → 同じ school のユーザーのみ
-        if getattr(user, "school", None):
-            return qs.filter(school=user.school)
-
-        return qs.none()
 
     # ------------------------------------
     # ユーザー作成処理 ＋ 監査ログ
@@ -120,6 +113,17 @@ school ベースでの絞り込み対応
             school=school,
             action_detail=f"ユーザー {new_user.email} を作成しました。",
         )
+        
+        try:
+            send_password_reset_email(new_user)
+        except Exception as e:
+            AuditLog.objects.create(
+                action="mail_send_failed",
+                operator_user=operator,
+                target_user=new_user,
+                school=school,
+                action_detail=f"パスワードリセットメール送信失敗: {e}"
+            )
 
     # ------------------------------------
     # ユーザーの有効 / 無効化
@@ -392,18 +396,14 @@ class AuthUserView(APIView):
     def get(self, request):
         user = request.user
         school = user.school
-
-        permissions = []
-        if user.is_staff or user.role == "admin" or user.is_superuser:
-            permissions = ['user_manage', 'timeschedule_manage', 'news_manage']
-        
+ 
         data = {
             "id": str(user.id),
             "email": user.email,
             "role": user.role,
             "is_staff": user.is_staff,
             "is_superuser": user.is_superuser,
-            "permissions": permissions,
+            "permissions": user.portal_permissions,
 
             # school 情報
             "school": {
