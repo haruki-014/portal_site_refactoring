@@ -1,5 +1,5 @@
 # log_audit/views.py
-from rest_framework import viewsets, permissions
+from rest_framework import viewsets
 from rest_framework.decorators import action
 from django.http import StreamingHttpResponse
 from django.utils.encoding import smart_str
@@ -7,19 +7,8 @@ import csv
 
 from .models import AuditLog
 from .serializers import AuditLogSerializer
-from user_management.models import Role
+from permissions import IsPortalAdmin
 
-
-class IsAdminUserForLogs(permissions.BasePermission):
-    """
-    AuditLog は管理者のみ閲覧可能
-    """
-    def has_permission(self, request, view):
-        return (
-            request.user
-            and request.user.is_authenticated
-            and request.user.role == Role.ADMIN
-        )
 
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
@@ -31,7 +20,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     """
 
     serializer_class = AuditLogSerializer
-    permission_classes = [IsAdminUserForLogs]
+    permission_classes = [IsPortalAdmin]
 
     def get_queryset(self):
         """

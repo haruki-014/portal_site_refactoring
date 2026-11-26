@@ -68,13 +68,13 @@ INSTALLED_APPS = [
 # JWTAuthenticationの重複を削除
 # JWTを使うのでbasic認証を外す
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",       
-        'rest_framework.authentication.SessionAuthentication',       
-    ),
-    "DEFAULT_PERMISSIONS_CLASSES": (
-        "rest_framework.permissions.IsAuthenticated"
-    ),
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
 }
 
 SIMPLE_JWT = {
