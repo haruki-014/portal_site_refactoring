@@ -36,6 +36,9 @@ from .tokens import reset_password_token
 # ログアウトAPI（JWTトークン無効化）
 # ------------------------------------
 class LogoutView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    
     def post(self, request):
         refresh_token = request.data.get("refresh")
         if not refresh_token:
