@@ -22,7 +22,7 @@ class FileViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
     - UC-06-05 ファイル検索
 
     """
-    queryset = File.objects.select_related("school")
+    queryset = File.objects.select_related("school", "user")
     serializer_class = FileSerializer
 
     # 権限設定（他アプリと統一）

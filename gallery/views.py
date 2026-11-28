@@ -31,7 +31,8 @@ class GalleryViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         image_files = serializer.validated_data.pop("image_files", [])
-
+        
+        serializer.validated_data.pop("delete_file_ids", None)
         with transaction.atomic():
             gallery = serializer.save(
                 author=user,
@@ -51,9 +52,7 @@ class GalleryViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
     def perform_update(self, serializer):
         image_files = serializer.validated_data.pop("image_files", [])
 
-        # multipart 対策：validated_data ではなく request.data を参照
-        raw_delete_ids = self.request.data.getlist("delete_file_ids")
-        delete_file_ids = [int(i) for i in raw_delete_ids]
+        delete_file_ids = serializer.validated_data.pop("delete_file_ids", [])
 
         with transaction.atomic():
             gallery = serializer.save()
