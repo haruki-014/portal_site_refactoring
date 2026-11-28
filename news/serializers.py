@@ -31,6 +31,7 @@ class NewsAttachmentSerializer(serializers.ModelSerializer):
 
 
 class NewsListSerializer(serializers.ModelSerializer):
+    # フロントでは未使用だが API の契約として残す。行ごとの取得を避けるため、views 側で select_related("user") している
     user_name = serializers.CharField(source="user.user_name", read_only=True)
     is_read = serializers.SerializerMethodField(help_text="ログインユーザーの既読状態")
 
@@ -57,10 +58,10 @@ class NewsListSerializer(serializers.ModelSerializer):
         ]
 
     def get_is_read(self, obj):
-        request = self.context.get("request")
-        if not request or not request.user.is_authenticated:
-            return False
-        return obj.read_statuses.filter(user=request.user).exists()
+        
+        # NewsViewSet.get_querysetのannotateの結果を使う
+        # 作成直後のオブジェクトではFalse
+        return getattr(obj, "is_read", False)
 
 
 class NewsSerializer(serializers.ModelSerializer):
@@ -84,7 +85,7 @@ class NewsSerializer(serializers.ModelSerializer):
 
     # 既存添付ファイル削除用（ID指定）
     delete_file_ids = serializers.ListField(
-        child=serializers.IntegerField(),
+        child=serializers.UUIDField(),
         write_only=True,
         required=False,
         allow_empty=True,
@@ -162,11 +163,10 @@ class NewsSerializer(serializers.ModelSerializer):
         return files
 
     def get_is_read(self, obj):
-
-        request = self.context.get('request')
-        if not request or not request.user.is_authenticated:
-            return False
-        return obj.read_statuses.filter(user=request.user).exists()
+        
+        # NewsViewSet.get_querysetのannotateの結果を使う
+        # 作成直後のオブジェクトではFalse
+        return getattr(obj, "is_read", False)
 
 
     # 新規作成（複数添付ファイル対応・user / school 自動設定）

@@ -83,23 +83,19 @@ class GallerySerializer(serializers.ModelSerializer):
         MAX_IMAGES = 5
         new_files = attrs.get("image_files", [])
 
-        # update 時
         if self.instance:
-            raw_delete_ids = self.initial_data.get("delete_file_ids", [])
-            delete_ids = [int(i) for i in raw_delete_ids]
-
+            # ListField が getlist と整数の検証まで済ませた値を使う
+            delete_ids = attrs.get("delete_file_ids", [])
             current_count = self.instance.images.count()
-            total_after_update = (
-                current_count
-                - len(delete_ids)
-                + len(new_files)
-            )
+            # このギャラリーに属する画像だけを数える
+            deleting_count = self.instance.images.filter(id__in=delete_ids).count()
+            total_after_update = current_count - deleting_count + len(new_files)
 
             if total_after_update > MAX_IMAGES:
                 raise serializers.ValidationError({
                     "image_files": (
                         f"画像の合計が最大{MAX_IMAGES}枚を超えています。"
-                        f"(現在{current_count}枚 / 削除{len(delete_ids)}枚 / "
+                        f"(現在{current_count}枚 / 削除{deleting_count}枚 / "
                         f"新規{len(new_files)}枚)"
                     )
                 })

@@ -14,6 +14,7 @@ class TimeScheduleViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
     queryset = (
         TimeSchedule.objects
         .select_related("school")
+        .prefetch_related("images")
         .order_by("-created_at")
     )
     serializer_class = TimeScheduleSerializer
