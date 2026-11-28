@@ -98,22 +98,22 @@ class UserViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
 
         new_user = serializer.save(school=school)
 
-        AuditLog.objects.create(
+        AuditLog.create_log(
             action="user_create",
             operator_user=operator,
             target_user=new_user,
-            school=school,
+            request=self.request,
             action_detail=f"ユーザー {new_user.email} を作成しました。",
         )
         
         try:
             send_password_reset_email(new_user)
         except Exception as e:
-            AuditLog.objects.create(
+            AuditLog.create_log(
                 action="mail_send_failed",
                 operator_user=operator,
                 target_user=new_user,
-                school=school,
+                request=self.request,
                 action_detail=f"パスワードリセットメール送信失敗: {e}"
             )
 
@@ -135,11 +135,11 @@ class UserViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
             user.is_active = new_status
             user.save()
 
-            AuditLog.objects.create(
+            AuditLog.create_log(
                 action="user_status_change",
                 operator_user=operator,
                 target_user=user,
-                school=school,
+                request=request,
                 action_detail=f"ユーザー {user.email} のアクティブ状態を {new_status} に変更しました。",
             )
 
@@ -222,11 +222,11 @@ class UserViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
                     user = serializer.save(school=school)
 
 
-                    AuditLog.objects.create(
+                    AuditLog.create_log(
                         action="user_create",
                         operator_user=operator,
                         target_user=user,
-                        school=school,
+                        request=request,
                         action_detail=f"連番一括生成でユーザー {email} を作成",
                     )
 
@@ -238,11 +238,11 @@ class UserViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
                 try:
                     send_password_reset_email(user)
                 except Exception as e:
-                    AuditLog.objects.create(
+                    AuditLog.create_log(
                         action="mail_send_failed",
                         operator_user=operator,
                         target_user=user,
-                        school=school,
+                        request=request,
                         action_detail=f"パスワードリセットメール送信失敗: {str(e)}",
                     )
 
@@ -345,11 +345,11 @@ class UserViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
                     user = serializer.save(school=school)
 
 
-                    AuditLog.objects.create(
+                    AuditLog.create_log(
                         action="user_create",
                         operator_user=operator,
                         target_user=user,
-                        school=school,
+                        request=request,
                         action_detail=f"CSV一括登録でユーザー {email} を作成",
                     )
 
@@ -362,11 +362,11 @@ class UserViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
                 try:
                     send_password_reset_email(user)
                 except Exception as e:
-                    AuditLog.objects.create(
+                    AuditLog.create_log(
                         action="mail_send_failed",
                         operator_user=operator,
                         target_user=user,
-                        school=school,
+                        request=request,
                         action_detail=f"パスワードリセットメール送信失敗: {str(e)}",
                     )
 
@@ -437,11 +437,11 @@ class PasswordResetRequestView(APIView):
                 send_password_reset_email(user)
             except Exception as e:
                 # メール送信失敗はログに記録
-                AuditLog.objects.create(
+                AuditLog.create_log(
                     action="mail_send_failed",
                     operator_user=None,
                     target_user=user,
-                    school=user.school,
+                    request=request,
                     action_detail=f"パスワードリセットメール送信失敗: {str(e)}",
                 )
         except User.DoesNotExist:
