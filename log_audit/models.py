@@ -59,21 +59,34 @@ class AuditLog(models.Model):
         ordering = ["-created_at"]
 
     @classmethod
-    def create_log(cls, *, action, operator_user=None, target_user=None, request=None, action_detail=""):
+    def create_log(
+        cls,
+        *,
+        action,
+        operator_user=None,
+        target_user=None,
+        request=None,
+        action_detail="",
+        school=None
+        ):
         """
-        各ビューから呼び出してログを1件登録するユーティリティ。
-        request からIPアドレス/UAも自動で拾う。
+        監査ログを1件登録する。監査ログの作成はすべてこのメソッドを通す。
+        - request を渡すと、接続元の IP アドレスとユーザーエージェントを記録する
+        - school を省略すると、操作者 → 対象ユーザーの順にスクールを補う
         """
         ip = None
         ua = ""
         if request is not None:
-            ip = request.META.get("REMOTE_ADDR")
-            ua = request.META.get("HTTP_USER_AGENT", "")
-
-        # operator_user.school をセット
-        school = None
-        if operator_user:
-            school = getattr(operator_user, "school", None)
+            # プロキシを挟まない前提で REMOTE_ADDR を使う。
+            ip = request.META.get("REMOTE_ADDR") or None
+            ua_max = cls._meta.get_field("user_agent").max_length
+            ua = request.META.get("HTTP_USER_AGENT", "")[:ua_max]
+            
+        if school is None:
+            school = (
+                getattr(operator_user, "school", None)
+                or getattr(target_user, "school", None)
+            )
 
         return cls.objects.create(
             operator_user=operator_user,

@@ -19,6 +19,8 @@ import struct
 import tempfile
 import uuid
 import zlib
+import sys
+import traceback
 from dataclasses import dataclass
 from typing import Callable
 
@@ -147,6 +149,24 @@ TIMESCHEDULE = Resource(
 # ======================================================================
 # 共通の土台
 # ======================================================================
+
+class ContractAPIClient(APIClient):
+    """ビューの例外でテストを止めず 500 として返す。そのとき例外のトレースバックを標準エラーに出す。"""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.raise_request_exception = False
+
+    def request(self, **kwargs):
+        response = super().request(**kwargs)
+        exc_info = getattr(response, "exc_info", None)  # テストクライアントが残したビューの例外
+        if exc_info:
+            print(f"\n----- {kwargs.get('REQUEST_METHOD')} {kwargs.get('PATH_INFO')} でビューが例外を出した -----",
+                  file=sys.stderr)
+            traceback.print_exception(*exc_info, file=sys.stderr)
+        return response
+
+
 class PortalAPITestCase(APITestCase):
     """スクール A・B と 4 人のユーザーを用意し、ユーザーごとの APIClient を持つ。"""
 
