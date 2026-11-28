@@ -2,7 +2,7 @@
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from django.http import StreamingHttpResponse
-from django.utils.encoding import smart_str
+from django.utils import timezone
 import csv
 
 from .models import AuditLog
@@ -10,6 +10,29 @@ from .serializers import AuditLogSerializer
 from permissions import IsPortalAdmin
 from user_management.tenancy import SchoolScopedQuerysetMixin
 
+
+CSV_HEADER = [
+    "created_at", "action", "operator_email", "target_email",
+    "school_name", "action_detail", "ip_address", "user_agent",
+    ]
+
+# Excel などで数式として解釈される先頭文字（CSV インジェクション対策）   
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+class _Echo:
+        """csv.writer の書き込み先。書かれた1行分の文字列をそのまま返す（メモリに溜めない）"""
+
+        def write(self, value):
+            return value
+
+
+def _cell(value) -> str:
+    """CSV の1セル分の文字列にする。None は空文字、数式に見える値は先頭に ' を付ける"""
+    text = "" if value is None else str(value)
+    if text.startswith(FORMULA_PREFIXES):
+        text = "'" + text
+    return text
 
 
 class AuditLogViewSet(SchoolScopedQuerysetMixin, viewsets.ReadOnlyModelViewSet):
@@ -28,44 +51,25 @@ class AuditLogViewSet(SchoolScopedQuerysetMixin, viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="export")
     def export_csv(self, request):
-        """
-        監査ログを CSV 形式でストリーミングダウンロード
-        """
+        """監査ログを CSV でストリーミングダウンロードする（Excel で開けるよう UTF-8 の BOM 付き）"""
         logs = self.get_queryset()
+        writer = csv.writer(_Echo())
 
-        # CSV 行を生成するジェネレータ
-        def row_generator():
-            header = [
-                "created_at",
-                "action",
-                "operator_email",
-                "target_email",
-                "school_name",
-                "action_detail",
-                "ip_address",
-                "user_agent",
-            ]
-            yield header
-            for log in logs.iterator():  # iterator()でメモリ負荷軽減
-                yield [
-                    smart_str(log.created_at),
-                    smart_str(log.action),
-                    smart_str(log.operator_user.email if log.operator_user else ""),
-                    smart_str(log.target_user.email if log.target_user else ""),
-                    smart_str(log.school.name if log.school else ""),
-                    smart_str(log.action_detail),
-                    smart_str(log.ip_address),
-                    smart_str(log.user_agent),
-                ]
+        def rows():
+            yield "\ufeff"                        # BOM: Excel に UTF-8 だと伝える
+            yield writer.writerow(CSV_HEADER)
+            for log in logs.iterator():           # 1件ずつ読み、全件をメモリに載せない
+                yield writer.writerow([
+                    _cell(timezone.localtime(log.created_at).strftime("%Y-%m-%d %H:%M:%S")),
+                    _cell(log.action),
+                    _cell(log.operator_user.email if log.operator_user else None),
+                    _cell(log.target_user.email if log.target_user else None),
+                    _cell(log.school.name if log.school else None),
+                    _cell(log.action_detail),
+                    _cell(log.ip_address),
+                    _cell(log.user_agent),
+                ])
 
-        # 1行ずつ CSV 形式に変換するジェネレータ
-        def csv_generator():
-            for row in row_generator():
-                yield ",".join(row) + "\n"
-
-        response = StreamingHttpResponse(
-            csv_generator(), content_type="text/csv"
-        )
-        response["Content-Disposition"] = "attachment; filename=audit_logs.csv"
+        response = StreamingHttpResponse(rows(), content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = 'attachment; filename="audit_logs.csv"'
         return response
-
