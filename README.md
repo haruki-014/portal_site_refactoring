@@ -6,13 +6,36 @@
 既存のコード（[KDGT-DEVELOP-TEAM/Vantan-Portal-Site-backend](https://github.com/KDGT-DEVELOP-TEAM/Vantan-Portal-Site-backend)）をリファクタリングしたリポジトリです。
 代表的な問題を選び、1コミットずつ理由を説明できる単位で直しています。何をなぜ直したかは、各コミットのメッセージに書いています。
 
-フロントエンド側は未対応のため現在はCLIで動作します。
+<!-- TODO: フロントエンド（Vue 3）のリポジトリの URL -->
 
 ## 技術スタック
 
-Python 3.12 / Django 6.0 / Django REST Framework 3.18 / SimpleJWT / django-filter / django-cors-headers / django-environ / Pillow・python-magic / SQLite（開発用）
+Python 3.12 / Django 6.0 / Django REST Framework 3.18 / SimpleJWT / django-filter / django-cors-headers / django-environ / Pillow・python-magic / PostgreSQL 17 / Docker Compose
 
 ## セットアップ
+
+どちらの方法でも、最初に `.env` を作ります。
+
+```bash
+cp .env.example .env              # DJANGO_SECRET_KEY を設定する（生成方法は .env.example に記載）
+```
+
+### Docker Compose（推奨）
+
+必要なもの: Docker Desktop
+
+```bash
+docker compose up -d --build
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py createsuperuser
+```
+
+- Django（`web`）と PostgreSQL（`db`）が起動し、`http://localhost:8000` で使えます。DB の接続先は `compose.yml` で指定しているので、`.env` に `DATABASE_URL` は要りません。
+- コードの変更は自動で反映されます。`requirements.txt` や `Dockerfile` を変えたときは `--build` を付けて起動し直してください。
+- テスト: `docker compose exec web python manage.py test`
+- 停止: `docker compose down`（DB のデータは残ります。消すときは `docker compose down -v`）
+
+### venv（Docker を使わない場合）
 
 必要なもの: Python 3.12、libmagic（macOS は `brew install libmagic`）
 
@@ -20,16 +43,17 @@ Python 3.12 / Django 6.0 / Django REST Framework 3.18 / SimpleJWT / django-filte
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env              # SECRET_KEY を設定し、開発時は DEBUG=True にする
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
 ```
 
+`DATABASE_URL` を設定しなければ SQLite（`db.sqlite3`）を使います。テスト: `python manage.py test`
+
+### ユーザーの準備
+
 ポータルの API を使うには、スクールに所属し role を持つユーザーが必要です。
 `http://localhost:8000/admin/` に superuser でログインし、School とユーザーを作成してください。
-
-テスト: `python manage.py test`
 
 ## API
 
